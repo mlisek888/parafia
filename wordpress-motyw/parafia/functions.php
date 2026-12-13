@@ -7,7 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'PARAFIA_VER', '1.0.0' );
+define( 'PARAFIA_VER', '1.1.0' );
 
 require_once __DIR__ . '/inc/helpers.php';
 require_once __DIR__ . '/inc/settings.php';

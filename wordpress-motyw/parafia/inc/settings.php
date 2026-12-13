@@ -21,6 +21,7 @@ function parafia_domyslne() {
 		'msze_uwaga'      => 'Porządek Mszy na tydzień 14–20 grudnia 2026 r.',
 		'biuro'           => "Poniedziałek, wtorek, środa | po Mszy wieczornej\nSobota | 9:00–10:00",
 		'pasek'           => 'Wersja testowa strony parafii — w przygotowaniu.',
+		'w_budowie'       => '1',
 	);
 }
 
@@ -45,6 +46,7 @@ function parafia_pola() {
 			'konto'     => array( 'Numer konta parafii', 'text', '' ),
 		),
 		'Strona'           => array(
+			'w_budowie' => array( 'Strona w budowie', 'checkbox', 'Zaznaczone: odwiedzający widzą tylko planszę „Strona w budowie” z adresem i telefonem. Zalogowani widzą całą stronę.' ),
 			'pasek' => array( 'Pasek informacyjny na górze strony', 'text', 'Np. „Wersja testowa”. Wpisz „-” (minus), żeby go ukryć.' ),
 		),
 	);
@@ -63,7 +65,11 @@ function parafia_ustawienia_strona() {
 		foreach ( parafia_pola() as $grupa ) {
 			foreach ( $grupa as $k => $def ) {
 				$v       = isset( $_POST[ $k ] ) ? wp_unslash( $_POST[ $k ] ) : '';
-				$o[ $k ] = 'textarea' === $def[1] ? sanitize_textarea_field( $v ) : sanitize_text_field( $v );
+				if ( 'checkbox' === $def[1] ) {
+					$o[ $k ] = $v ? '1' : '0';
+				} else {
+					$o[ $k ] = 'textarea' === $def[1] ? sanitize_textarea_field( $v ) : sanitize_text_field( $v );
+				}
 			}
 		}
 		update_option( 'parafia_opcje', $o );
@@ -83,7 +89,9 @@ function parafia_ustawienia_strona() {
 						<tr>
 							<th scope="row"><label for="<?php echo esc_attr( $k ); ?>"><?php echo esc_html( $def[0] ); ?></label></th>
 							<td>
-								<?php if ( 'textarea' === $def[1] ) : ?>
+								<?php if ( 'checkbox' === $def[1] ) : ?>
+									<label><input type="checkbox" id="<?php echo esc_attr( $k ); ?>" name="<?php echo esc_attr( $k ); ?>" value="1" <?php checked( '1', $opts[ $k ] ); ?>> włączone</label>
+								<?php elseif ( 'textarea' === $def[1] ) : ?>
 									<textarea id="<?php echo esc_attr( $k ); ?>" name="<?php echo esc_attr( $k ); ?>" rows="5" class="large-text code"><?php echo esc_textarea( $opts[ $k ] ); ?></textarea>
 								<?php else : ?>
 									<input type="text" id="<?php echo esc_attr( $k ); ?>" name="<?php echo esc_attr( $k ); ?>" value="<?php echo esc_attr( $opts[ $k ] ); ?>" class="large-text">
@@ -108,3 +116,30 @@ function parafia_pasek() {
 	$p = isset( $o['pasek'] ) ? $o['pasek'] : parafia_domyslne()['pasek'];
 	return ( '-' === trim( $p ) ) ? '' : $p;
 }
+
+/* ---- Tryb „Strona w budowie” ---- */
+function parafia_w_budowie() {
+	return '1' === (string) parafia_opt( 'w_budowie' );
+}
+
+add_action( 'template_redirect', function () {
+	if ( ! parafia_w_budowie() || is_user_logged_in() ) {
+		return;
+	}
+	status_header( 503 );
+	header( 'Retry-After: 86400' );
+	nocache_headers();
+	include get_template_directory() . '/w-budowie.php';
+	exit;
+}, 1 );
+
+/* Informacja dla zalogowanych */
+add_action( 'admin_bar_menu', function ( $bar ) {
+	if ( parafia_w_budowie() && current_user_can( 'parafia_ustawienia' ) ) {
+		$bar->add_node( array(
+			'id'    => 'parafia-budowa',
+			'title' => '🚧 Strona w budowie — odwiedzający jej nie widzą',
+			'href'  => admin_url( 'admin.php?page=parafia-ustawienia' ),
+		) );
+	}
+}, 100 );
